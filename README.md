@@ -2,64 +2,73 @@
 
 🌐 **Language:** **English** | [Русский](README.ru.md)
 
-A fast, multi-threaded auto-connector and connection Watchdog for **SoftEther VPN Client** with the **VPN Gate Public VPN Relay Servers** plugin.
+A fast, multi-threaded auto-connector, connection Watchdog, and system tray manager for **SoftEther VPN Client** with the **VPN Gate Public VPN Relay Servers** plugin.
 
-Instead of relying on external mirrors or APIs that may be blocked by ISPs, this tool reads the live server list directly from the running SoftEther client's memory, scans TCP ports across **64 parallel threads**, and automatically connects to the fastest working relay in your chosen country.
+Instead of relying on external mirrors or APIs that may be blocked by ISPs, this tool reads the live server list directly from the running SoftEther client's memory, scans TCP ports across **250 parallel async tasks**, races top candidates simultaneously, verifies real download throughput, and manages everything cleanly from the Windows system tray.
 
 ---
 
 ## ✨ Key Features
 
-* **Censorship-Resilient Server Discovery:** Extracts server IPs and countries directly from the memory of the open VPN Gate plugin window via Win32 API (`ReadProcessMemory`)—no direct access to `vpngate.net` required.
-* **64-Thread Port Scanner (C#):** Scans 100 candidate servers across 13 common VPN Gate ports in **2–3 seconds**.
-* **Country Filtering & Memory:** Interactive country selection menu at startup with automatic exclusion of `Russian Federation` relays and persistent memory of your last choice (`last_country.txt`).
-* **Smart Whitelist & Blacklist:**
-  * Successful connections are cached in `good_servers.txt` for instant reconnection on future runs.
-  * Unreachable or full servers are temporarily added to `bad_ips.txt` (auto-cleared every 4 hours).
-* **Active Watchdog Mode:** Monitors both the SoftEther session state and real internet connectivity (`ping 1.1.1.1`) every 15 seconds. If the tunnel drops or stalls, it plays an audio alert and seamlessly switches to a new working server.
+* **Censorship-Resilient Discovery & Snapshot Cache:** Extracts server IPs and countries directly from the open VPN Gate plugin window via Win32 API (`ReadProcessMemory`) and caches a 3-hour local snapshot (`servers_snapshot.json`), so it keeps working even if you close the plugin window.
+* **250-Task Async Scanner & Parallel Connection Racing:** Scans 100 candidate servers in ~1 second, displays a top-10 port/latency preview, and races up to 3 top relays simultaneously (`Auto_VPNGate_1..3`), keeping the fastest winner without dropping the active tunnel.
+* **Smart Port Learning & Uptime Scoring:** Tracks which ports bypass ISP filtering (`port_stats.json`) and scores relays based on real speed and continuous uptime (`server_scores.json`).
+* **Real Speed & Bandwidth Watchdog:** Verifies external IP, location, and download speed (`Mbps`) upon connecting, and runs periodic background speed checks to automatically switch away from degraded relays.
+* **System Tray UI, Color Status & Toast Alerts:** Minimizes cleanly to the Windows notification area with a dynamic color-coded shield icon (Yellow = scanning, Green = connected, Red = disconnected), desktop notifications, and session traffic/uptime stats.
+* **DPI Evasion, Split Tunneling & Kill Switch:**
+  * Masks SoftEther traffic with browser-like HTTP headers (`EnableDpiMasking`), randomizes adapter MAC addresses, and applies custom DNS (`1.1.1.1`, `9.9.9.9`).
+  * Optional **Split Tunneling** routes local subnets directly through your ISP gateway while sending international traffic over VPN.
+  * Optional **Kill Switch** blocks non-VPN outbound traffic via Windows Firewall during reconnections.
+* **One-Click Windows Autostart (No UAC Prompt):** Toggle silent startup at Windows logon directly from the tray menu or hotkey `[A]`.
 
 ---
 
-## 📋 Prerequisites
+## 🎮 Hotkeys & Tray Controls
 
-1. **Windows 10 / 11**.
-2. **SoftEther VPN Client** with the **VPN Gate Client Plugin** installed.
-3. **Administrator Privileges** (required by Windows to read process memory from `vpncmgr_x64.exe` and manage the virtual network adapter).
+* **`[1]–[9]`** — Instant switch to a country from your `FavoriteCountries` list.
+* **`[N]`** — Force switch to the next server immediately.
+* **`[P]`** — Deep scan across **60 standard and alternative VPN ports**.
+* **`[C]`** — Abort current search and return to the country selection menu.
+* **`[S]`** — Show current session uptime and downloaded/uploaded traffic stats.
+* **`[A]`** — Toggle silent Windows autostart (Task Scheduler with highest privileges).
+* **`[R]`** — Reset blacklist, whitelist, and server scores.
 
 ---
 
 ## 🚀 Installation & Usage
 
-1. Download the repository (**Code → Download ZIP**) and extract it to a folder (e.g., `C:\VPN_Auto`).
-2. Ensure the following three core files are in the same directory:
-   * `MemReader.cs`
-   * `AutoConnect.ps1`
-   * `Start_VPN.bat`
-3. Open **SoftEther VPN Client Manager**, launch the **VPN Gate Public VPN Relay Servers** plugin, and wait for the server table to load. *(If SoftEther is not running, the script will launch it automatically and prompt you to open the plugin window).*
-4. Right-click **`Start_VPN.bat`** and select **Run as administrator**.
-   > 💡 *Tip: Create a desktop shortcut for `Start_VPN.bat`, open **Properties → Advanced**, and check **Run as administrator** for one-click startup.*
+1. Download **`SoftEther-VPNGate-AutoConnect-v1.1.1.zip`** from [**Releases**](../../releases/latest) and extract it to a folder (e.g., `C:\VPN_Auto`).
+2. Open **SoftEther VPN Client Manager** and launch the **VPN Gate Public VPN Relay Servers** plugin so the server list loads once.
+3. Right-click **`Start_VPN.bat`** and select **Run as administrator**.
 
 ---
 
-## ⚙️ Configuration (`AutoConnect.ps1`)
+## ⚙️ Configuration (`config.json`)
 
-You can customize the script behavior at the top of `AutoConnect.ps1`:
+On first run, `config.json` is generated automatically:
 
-```powershell
-\$AccountName = "Auto_VPNGate"                            # VPN connection profile name in SoftEther
-\$SoftEtherDir = "C:\Program Files\SoftEther VPN Client"  # SoftEther installation path
-\$NicName = "VPN"                                         # Virtual network adapter name
-\$EnableWatchdog = \(true                                  # \)true = keep monitoring & auto-reconnect; \$false = exit after connecting
+```json
+{
+    "AccountName": "Auto_VPNGate",
+    "SoftEtherDir": "C:\\Program Files\\SoftEther VPN Client",
+    "NicName": "VPN",
+    "EnableWatchdog": true,
+    "WatchdogInterval": 15,
+    "SpeedCheckIntervalMin": 10,
+    "MinSpeedMbps": 0.5,
+    "ScanTimeoutMs": 450,
+    "EnableSoundAlerts": true,
+    "EnableTlsFilter": false,
+    "EnableDpiMasking": true,
+    "RaceConcurrency": 3,
+    "RandomizeMac": true,
+    "CustomDns": ["1.1.1.1", "9.9.9.9"],
+    "FavoriteCountries": ["Japan", "Netherlands", "Germany", "Korea Republic of"],
+    "EnableKillSwitch": false,
+    "EnableSplitTunneling": false,
+    "MinimizeToTray": true
+}
 ```
-
----
-
-## 📂 Project Structure
-
-* **`Start_VPN.bat`** — Entry point that launches the PowerShell script with `ExecutionPolicy Bypass`.
-* **`MemReader.cs`** — C# helper module for reading server entries from process memory and performing 64-thread TCP port checks.
-* **`AutoConnect.ps1`** — Core logic handling the country menu, whitelist/blacklist management, `vpncmd.exe` automation, and the Watchdog loop.
-* **`last_country.txt` / `good_servers.txt` / `bad_ips.txt`** — Auto-generated local cache files (ignored by Git via `.gitignore`).
 
 ---
 
@@ -72,6 +81,3 @@ VPN Gate relay servers are operated by volunteers worldwide and maintain connect
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
-
-
-Серверы сети VPN Gate поддерживаются волонтерами по всему миру и ведут журналы подключений согласно политике академического проекта Университета Цукубы. Не используйте публичные узлы для передачи конфиденциальных данных и банковских паролей.

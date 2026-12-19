@@ -1,4 +1,9 @@
 # Локальные кэш-файлы и история подключений
+config.json
 last_country.txt
 good_servers.txt
 bad_ips.txt
+port_stats.json
+server_scores.json
+servers_snapshot.json
+bypass_routes.txt

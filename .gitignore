@@ -1,9 +1,19 @@
-# Локальные кэш-файлы и история подключений
+# Локальные настройки пользователя (генерируются автоматически при первом запуске)
 config.json
-last_country.txt
-good_servers.txt
-bad_ips.txt
-port_stats.json
-server_scores.json
-servers_snapshot.json
+bypass_domains.txt
 bypass_routes.txt
+last_country.txt
+
+# Кэш серверов, чёрный/белый списки и статистика обучения
+servers_snapshot.json
+server_scores.json
+port_stats.json
+bad_ips.txt
+good_servers.txt
+
+# Временные файлы Windows и редакторов
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+.vscode/
